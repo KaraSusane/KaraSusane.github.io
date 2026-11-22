@@ -7,7 +7,7 @@ import { blogPosts } from '../src/data/blogPosts.ts';
 import { articleBodySlugs, loadArticleBody } from '../src/data/articleBodies.ts';
 import { blogCategoryPages, categoryPath } from '../src/data/blogCategories.ts';
 import { ebooks, ebookPath } from '../src/data/ebooks.ts';
-import { siteUrl, siteName, authorName, pageUrl, normalizePath, standardPages, getPageMetadata, fullTitle, pageShareImage } from '../src/data/site.ts';
+import { siteUrl, siteName, authorName, pageUrl, normalizePath, standardPages, getPageMetadata, fullTitle, pageShareImage, legacyPracticePath, mediationPath } from '../src/data/site.ts';
 import { getPageSchema, pageModifiedAt, postModifiedAt } from '../src/data/seo.ts';
 
 const distDir = resolve('dist');
@@ -85,6 +85,21 @@ await Promise.all(paths.map(async path => {
   await writeFile(resolve(outputDir, 'index.html'), renderPage(path), 'utf8');
 }));
 await writeFile(resolve(distDir, '404.html'), renderPage('/404.html'), 'utf8');
+
+const legacyDir = resolve(distDir, legacyPracticePath.slice(1));
+await mkdir(legacyDir, { recursive: true });
+await writeFile(resolve(legacyDir, 'index.html'), `<!doctype html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="refresh" content="0; url=${mediationPath}">
+  <link rel="canonical" href="${pageUrl(mediationPath)}">
+  <title>Mediacje | ${siteName}</title>
+</head>
+<body><p><a href="${mediationPath}">Przejdź do strony Mediacje</a></p></body>
+</html>
+`, 'utf8');
 
 const sitemapEntries = paths.map(path => {
   const modifiedAt = pageModifiedAt(path);
