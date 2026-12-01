@@ -24,6 +24,7 @@ export const ebooks = [
     aboutTitle: 'O e-booku RODO w firmie',
     relatedLinks: [
       { href: '/blog/kategoria/ochrona-danych-osobowych/', label: 'Artykuły o RODO' },
+      { href: '/praktyka/#prawo-sztucznej-inteligencji', label: 'AI Act i ochrona danych' },
     ],
     audience: 'Dla przedsiębiorców, osób zarządzających i praktyków, którzy chcą uporządkować sposób przetwarzania danych w swojej organizacji oraz zrozumieć związek między przepisami, dokumentacją i codziennymi działaniami firmy.',
     chapters: [

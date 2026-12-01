@@ -12,8 +12,11 @@ import { intymnoscIGodnosc } from '../src/data/intymnoscIGodnosc';
 import { wezwanieDoZaplaty } from '../src/data/wezwanieDoZaplaty';
 import { ebooks, ebookPath, findEbook } from '../src/data/ebooks';
 import { standardPages, getPageMetadata, pageUrl, navItems, siteName, authorName, contactEmail, siteUrl, fullTitle, pageShareImage, defaultCover, tiktokUrl, mailCtaLabel, mailto, mediationPath, mediationMail } from '../src/data/site';
+import { services } from '../src/data/services';
+import { servicesEnabled } from '../src/data/features';
 import { blogCategoryPages, categoryPath } from '../src/data/blogCategories';
-import { mediationAreas, mediationSteps, firstContactNote } from '../src/data/mediation';
+import { practiceAreas, practiceContent } from '../src/data/practiceAreas';
+import { firstContactNote, mediationAreas, mediationFormats, mediationSteps } from '../src/data/mediation';
 import { responsiveImages } from '../src/data/responsiveImages';
 import { getPageSchema, latestPostDate, pageModifiedAt, postModifiedAt } from '../src/data/seo';
 
@@ -53,45 +56,41 @@ test('Routes, navigation and blog slugs are unique', () => {
   for (const item of navItems) assert.ok(standardPages[item.href.replace(/\/$/, '')]);
 });
 
-test('Mediation replaces practice without reviving the retired offer', async () => {
-  assert.ok(navItems.some(item => item.label === 'Mediacje' && item.href === mediationPath));
-  assert.ok(getPageMetadata('/uslugi/').noindex);
-  assert.ok(renderToString(createElement(App, { pathname: '/uslugi/' })).includes('Nie znaleziono strony'));
-  assert.equal(getPageSchema('/uslugi/'), undefined);
-  await assert.rejects(access('dist/uslugi/index.html'));
-  const legacy = await readFile('dist/praktyka/index.html', 'utf8');
-  assert.ok(legacy.includes('<meta http-equiv="refresh" content="0; url=/mediacje/">'));
-  assert.ok(legacy.includes('<a href="/mediacje/">'));
-  assert.ok(legacy.includes(`rel="canonical" href="${pageUrl(mediationPath)}"`));
+test('Services can be unpublished and restored through one feature flag', async () => {
+  assert.equal(navItems.some(item => item.href === '/uslugi/'), servicesEnabled);
+  assert.equal(Boolean(standardPages['/uslugi']), servicesEnabled);
+  assert.equal(Boolean(getPageMetadata('/uslugi/').noindex), !servicesEnabled);
+  const html = renderToString(createElement(App, { pathname: '/uslugi/' }));
+  assert.equal(html.includes('W czym mogę Ci pomóc?'), servicesEnabled);
+  assert.equal(html.includes('Nie znaleziono strony'), !servicesEnabled);
+  assert.equal(Boolean(getPageSchema('/uslugi/')), servicesEnabled);
   const sitemap = await readFile('dist/sitemap.xml', 'utf8');
-  assert.ok(sitemap.includes(`<loc>${pageUrl(mediationPath)}</loc>`));
-  assert.doesNotMatch(sitemap, /\/(praktyka|uslugi)\//);
-  for (const path of paths) {
-    const html = await readFile(resolve('dist', `.${path === '/' ? '' : path}/index.html`), 'utf8');
-    assert.doesNotMatch(html, /href="\/(uslugi|praktyka)\/|"LegalService"|Zobacz usługi/, path);
+  assert.equal(sitemap.includes('<loc>https://pismowsprawie.pl/uslugi/</loc>'), servicesEnabled);
+  if (servicesEnabled) await access('dist/uslugi/index.html');
+  else {
+    await assert.rejects(access('dist/uslugi/index.html'));
+    for (const path of paths) {
+      const page = await readFile(resolve('dist', `.${path === '/' ? '' : path}/index.html`), 'utf8');
+      assert.equal(page.includes('href="/uslugi/"'), false, path);
+      assert.equal(page.includes('Zobacz usługi'), false, path);
+    }
   }
+  const source = await readFile('src/App.tsx', 'utf8');
+  assert.ok(source.includes('const ServicesPage ='));
+  assert.ok(source.includes('<CooperationSection />'));
+  assert.equal(services.length, 5);
 });
 
-test('Commercial pages and legal notices no longer advertise the retired legal offer', async () => {
-  const retired = /Precyzyjne pisma|Prawo po Twojej stronie|wyceny usług prawnych|przygotowuję dokumenty|Prowadzę wyłącznie mediacje|0% VAT/i;
-  for (const path of ['/', '/mediacje', '/o-mnie', '/kontakt', '/nota-prawna', '/wazne-informacje', '/polityka-prywatnosci']) {
-    const html = await readFile(resolve('dist', `.${path === '/' ? '' : path}/index.html`), 'utf8');
-    assert.doesNotMatch(html, retired, path);
-  }
-  const contact = renderToString(createElement(App, { pathname: '/kontakt/' }));
-  assert.ok(contact.includes(escape(firstContactNote)));
-  assert.ok(contact.includes(`href="${tiktokUrl}"`));
-});
-
-test('Mediation calls to action keep working mail links', () => {
-  assert.equal(mailCtaLabel, 'Zapytaj o mediację');
+test('Mail calls to action share the requested wording and keep working mail links', () => {
+  assert.equal(mailCtaLabel, 'Masz problem? Napisz maila!');
   for (const path of ['/', '/kontakt/', `/blog/${blogPosts[0].slug}/`]) {
     const html = renderToString(createElement(App, { pathname: path }));
     assert.ok(html.includes(mailCtaLabel), path);
     assert.ok(html.includes(`href="${mailto()}"`), path);
+    assert.equal(html.includes('>Napisz maila<'), false, path);
   }
-  const contact = renderToString(createElement(App, { pathname: '/kontakt/' }));
-  assert.ok(contact.includes(`href="${mediationMail}"`));
+  const home = renderToString(createElement(App, { pathname: '/' }));
+  assert.equal(home.includes('Zobacz usługi'), servicesEnabled);
 });
 
 test('Every published page provides versioned browser icons and an iPhone touch icon', async () => {
@@ -168,20 +167,23 @@ test('Article source links survive the shared SSR renderer', () => {
   }
 });
 
-test('Mediation headings and cards use the same CSS entrance, without hidden Motion initial states', () => {
-  const html = renderToString(createElement(App, { pathname: mediationPath }));
-  assert.equal((html.match(/class="page-enter /g) || []).length, mediationAreas.length + 1);
+test('Practice headings and cards use the same CSS entrance, without hidden Motion initial states', () => {
+  const html = renderToString(createElement(App, { pathname: '/praktyka/' }));
+  assert.equal((html.match(/class="page-enter /g) || []).length, Object.keys(practiceContent).length + 1);
   assert.equal(html.includes('opacity:0'), false);
 });
 
-test('Mediation cards share responsive row tracks', () => {
-  const html = renderToString(createElement(App, { pathname: mediationPath }));
+test('Practice cards share six responsive row tracks instead of bottom-aligning their text', () => {
+  const html = renderToString(createElement(App, { pathname: '/praktyka/' }));
   const cards = [...html.matchAll(/<article id="[^"]+"[^>]*class="([^"]+)"/g)];
-  assert.equal(cards.length, mediationAreas.length);
+  assert.equal(cards.length, Object.keys(practiceContent).length);
   for (const [, classes] of cards) {
-    assert.ok(classes.includes('md:row-span-5 md:grid-rows-subgrid'));
+    assert.ok(classes.includes('md:row-span-6 md:grid-rows-subgrid'));
     assert.ok(classes.includes('grid min-h-60 gap-y-0'));
+    assert.equal(classes.includes('justify-between'), false);
+    assert.equal(classes.includes('@container'), false, 'Container queries belong to the heading, not the shared-row card');
   }
+  assert.equal((html.match(/class="relative selection-boundary @container min-w-0"/g) || []).length, cards.length);
 });
 
 test('Reading columns contain WebKit selection painting without changing justification', () => {
@@ -326,27 +328,26 @@ const readSchema = async (path: string) => {
   return schema['@graph'] as Array<Record<string, any>>;
 };
 
-test('Structured data describes the mediation service and author profile', async () => {
-  for (const path of ['/', '/mediacje']) {
+test('Structured data describes the actual legal service and author profile', async () => {
+  for (const path of servicesEnabled ? ['/', '/uslugi'] : ['/']) {
     const schema = await readSchema(path);
-    const organization = schema.find(node => node['@type'] === 'Organization');
-    const service = schema.find(node => node['@type'] === 'Service');
-    assert.ok(organization && service);
-    assert.equal(organization.name, siteName);
-    assert.equal(organization.email, contactEmail);
-    assert.equal(organization.founder.name, authorName);
-    assert.equal(organization.founder.url, pageUrl('/o-mnie'));
-    assert.equal(organization.logo.url, `${siteUrl}/apple-touch-icon.png`);
-    assert.equal(organization.address, undefined);
-    assert.equal(service.url, pageUrl(mediationPath));
-    assert.equal(service.provider['@id'], organization['@id']);
-    assert.deepEqual(service.serviceType, mediationAreas.map(area => area.title));
+    const service = schema.find(node => node['@type'] === 'LegalService');
+    assert.ok(service);
+    assert.equal(service.name, siteName);
+    assert.equal(service.email, contactEmail);
+    assert.equal(service.priceRange, servicesEnabled ? services.find(service => service.number === '02')?.price : undefined);
+    assert.equal(service.founder.name, authorName);
+    assert.equal(service.founder.url, pageUrl('/o-mnie'));
+    assert.equal(service.areaServed.name, 'Polska');
+    assert.equal(service.logo.url, `${siteUrl}/apple-touch-icon.png`);
+    assert.equal(service.address, undefined, 'Do not invent an office address');
   }
   const about = await readSchema('/o-mnie');
   const profile = about.find(node => node['@type'] === 'ProfilePage');
   assert.ok(profile);
+  assert.equal(profile.mainEntity['@type'], 'Person');
   assert.equal(profile.mainEntity.name, authorName);
-  assert.equal(profile.mainEntity.jobTitle, 'Mediator');
+  assert.equal(profile.mainEntity.jobTitle, 'Prawnik');
   assert.equal(profile.mainEntity.url, pageUrl('/o-mnie'));
 });
 
@@ -446,10 +447,10 @@ test('Main blog exposes an ordered collection with its modification date', async
   })));
 });
 
-test('Home sitemap date accounts for both offer changes and new publications', async () => {
+test('Home sitemap date accounts for its restoration and new publications', async () => {
   const sitemap = await readFile('dist/sitemap.xml', 'utf8');
   const entry = [...sitemap.matchAll(/<url>(.*?)<\/url>/gs)].find(([, url]) => url.includes(`<loc>${pageUrl('/')}</loc>`));
-  const expected = [pageModifiedAt(mediationPath)!, ...blogPosts.map(post => post.publishedAt)].sort().at(-1);
+  const expected = ['2026-12-01', ...blogPosts.map(post => post.publishedAt)].sort().at(-1);
   assert.ok(entry?.[1].includes(`<lastmod>${expected}</lastmod>`));
 });
 
@@ -521,24 +522,70 @@ test('SEO titles can be descriptive without replacing original article headlines
   assert.equal(new Set(paths.map(path => getPageMetadata(path).description)).size, paths.length);
 });
 
-test('Each mediation area has a description and contact link', async () => {
-  const html = await readFile('dist/mediacje/index.html', 'utf8');
-  for (const area of mediationAreas) {
-    const card = html.match(new RegExp(`<article id="${area.slug}"[^>]*>(.*?)</article>`, 's'))?.[1];
-    assert.ok(card, area.slug);
-    assert.ok(card.includes(escape(area.description)));
-    assert.ok(card.includes('href="/kontakt/"'));
+test('Every practice area includes useful descriptions and an available next step', async () => {
+  const html = await readFile('dist/praktyka/index.html', 'utf8');
+  for (const [id, content] of Object.entries(practiceContent)) {
+    assert.ok(html.includes(`id="${id}"`));
+    assert.ok(html.includes(escape(content.description)));
+    assert.ok(html.includes(escape(content.examples)));
+    assert.ok(content.description.split(/\s+/).length >= 25);
   }
-  for (const step of mediationSteps) assert.ok(html.includes(escape(step.description)));
+  const writingAreas = Object.keys(practiceContent).length - 1;
+  assert.equal((html.match(/href="\/uslugi\/" class="underline underline-offset-4"/g) || []).length, servicesEnabled ? writingAreas : 0);
+  if (!servicesEnabled) assert.equal((html.match(/>Opisz swoją sprawę<\/a>/g) || []).length, writingAreas);
+  assert.ok(html.includes(`href="${mediationPath}" class="underline underline-offset-4">Rodzaje i przebieg mediacji`));
 });
 
-test('Mediation lists the six agreed areas in order', async () => {
-  const html = await readFile('dist/mediacje/index.html', 'utf8');
+test('Practice lists the six requested areas in order and keeps blog practice links valid', async () => {
+  const html = await readFile('dist/praktyka/index.html', 'utf8');
   const headings = [...html.matchAll(/<h2[^>]*>(.*?)<\/h2>/g)].map(([, title]) => title);
   assert.deepEqual(headings, [
-    'Mediacje szkolne', 'Mediacje cywilne', 'Mediacje rodzinne', 'Mediacje gospodarcze',
-    'Mediacje medyczne', 'Mediacje pracownicze', 'Jak przebiega mediacja?',
+    'Prawo sztucznej inteligencji, AI Act, RODO', 'Prawo medyczne', 'Prawo spadkowe',
+    'Prawo nieruchomości', 'Legal tech i cyberbezpieczeństwo', 'Mediacje',
   ]);
+  assert.equal(Object.keys(practiceContent).length, 6);
+  assert.equal(html.includes('Prawo administracyjne'), false);
+  for (const category of blogCategoryPages) {
+    if (!category.practiceId) continue;
+    assert.ok(html.includes(`id="${category.practiceId}"`), category.name);
+    for (const post of blogPosts.filter(post => post.category === category.name)) {
+      const article = await readFile(resolve('dist', `blog/${post.slug}/index.html`), 'utf8');
+      assert.ok(article.includes(`href="/praktyka/#${category.practiceId}"`));
+    }
+  }
+  assert.equal(pageModifiedAt('/praktyka/'), '2026-12-01');
+});
+
+test('The restored site keeps the writing offer and a separate mediation tab', async () => {
+  const home = await readFile('dist/index.html', 'utf8');
+  assert.ok(home.includes('Prawne wsparcie, precyzyjna argumentacja'));
+  const topNav = home.match(/<nav[^>]*>.*?<\/nav>/s)?.[0];
+  assert.ok(topNav?.includes(`href="${mediationPath}"`));
+  const mobileMenu = home.match(/<aside id="mobile-menu"[^>]*>.*?<\/aside>/s)?.[0];
+  assert.ok(mobileMenu?.includes(`href="${mediationPath}"`));
+  const practice = await readFile('dist/praktyka/index.html', 'utf8');
+  assert.doesNotMatch(practice, /<meta http-equiv="refresh"/i);
+  const html = await readFile('dist/mediacje/index.html', 'utf8');
+  assert.ok(html.includes(`rel="canonical" href="${pageUrl(mediationPath)}"`));
+  assert.ok(html.includes(escape(mediationFormats)));
+  assert.ok(html.includes(escape(firstContactNote)));
+  assert.ok(html.includes(`href="${mediationMail}"`));
+  assert.ok(html.includes('href="/wazne-informacje/#zasady-mediacji"'));
+  assert.doesNotMatch(html, /opacity:0/);
+  const terms = await readFile('dist/wazne-informacje/index.html', 'utf8');
+  assert.ok(terms.includes('id="zasady-mediacji"'));
+  for (const area of mediationAreas) {
+    assert.ok(html.includes(`id="${area.slug}"`));
+    assert.ok(html.includes(escape(area.title)));
+    assert.ok(html.includes(escape(area.description)));
+  }
+  for (const step of mediationSteps) assert.ok(html.includes(escape(step.description)));
+  const schema = await readSchema('/mediacje');
+  const service = schema.find(node => node['@type'] === 'Service');
+  assert.ok(service);
+  assert.deepEqual(service.serviceType, mediationAreas.map(area => area.title));
+  assert.equal(schema.find(node => node['@type'] === 'WebPage')?.mainEntity['@id'], service['@id']);
+  assert.equal((await readSchema('/')).some(node => node['@type'] === 'Service'), false);
 });
 
 test('Responsive images use valid WebP files and retain original image fallbacks', async () => {
@@ -576,8 +623,8 @@ test('Article covers reserve their real proportions and have appropriate loading
 
 test('Content visible on first screen is not hidden until the script hydrates', () => {
   const home = renderToString(createElement(App, { pathname: '/' }));
-  const hero = home.slice(0, home.indexOf('id="przebieg-mediacji"'));
-  assert.ok(hero.replace(/<[^>]+>/g, '').includes('Mediacje z Karoliną Zdrojek'));
+  const hero = home.slice(0, home.indexOf('id="od-sprawy-do-pisma"'));
+  assert.ok(hero.replace(/<[^>]+>/g, '').includes('Prawo po Twojej stronie.'));
   assert.equal(hero.includes('opacity:0'), false);
   for (const path of ['/blog/', '/nota-prawna/', '/polityka-prywatnosci/', '/wazne-informacje/']) {
     assert.equal(renderToString(createElement(App, { pathname: path })).includes('opacity:0'), false, path);
@@ -593,16 +640,19 @@ test('Contact metadata does not promise a free quote absent from the page', () =
   assert.equal(`${contact.title} ${contact.description}`.toLowerCase().includes('bezpłatn'), false);
 });
 
-test('Only mediation articles and the mediation category contain contextual offer links', () => {
+test('Article practice cards name an existing practice area or fall back to the category', () => {
   for (const post of blogPosts) {
     const html = renderToString(createElement(App, { pathname: `/blog/${post.slug}/` }));
-    assert.ok(html.includes('Więcej w kategorii'), post.slug);
-    assert.equal(html.includes('Poznaj ofertę mediacji'), post.category === 'Mediacje', post.slug);
+    const category = blogCategoryPages.find(item => item.name === post.category)!;
+    if (category.practiceId) assert.ok(html.includes(`href="/praktyka/#${category.practiceId}"`), post.slug);
+    else {
+      assert.ok(html.includes('Więcej w kategorii'), post.slug);
+      assert.equal(html.includes('>Obszar praktyki<'), false, post.slug);
+    }
   }
-  for (const category of blogCategoryPages) {
-    const html = renderToString(createElement(App, { pathname: categoryPath(category) }));
-    assert.equal(html.includes('Poznaj ofertę mediacji'), category.slug === 'mediacje');
-    if (category.slug === 'mediacje') assert.doesNotMatch(html, /wkrótce/i);
+  const practice = renderToString(createElement(App, { pathname: '/praktyka/' }));
+  for (const category of blogCategoryPages.filter(item => item.practiceId)) {
+    assert.ok(practice.includes(`href="${categoryPath(category)}"`), category.name);
   }
 });
 
@@ -663,7 +713,7 @@ test('Page preview metadata agrees with the preferred image in structured data',
     }, path);
   }
   const home = await readSchema('/');
-  const organization = home.find(node => node['@type'] === 'Organization');
+  const organization = home.find(node => node['@type'] === 'LegalService');
   assert.equal(organization.image, `${siteUrl}${pageShareImage(getPageMetadata('/')).url}`);
   assert.equal(organization.founder.image, `${siteUrl}${defaultCover}`);
 });
@@ -685,7 +735,7 @@ test('Articles expose publication dates and the organization links its social pr
     assert.ok(html.includes(`property="article:published_time" content="${post.publishedAt}"`), post.slug);
     assert.ok(html.includes(`property="article:modified_time" content="${postModifiedAt(post)}"`), post.slug);
   }
-  const organization = (getPageSchema('/')!['@graph'] as Array<Record<string, any>>).find(item => item['@type'] === 'Organization')!;
+  const organization = (getPageSchema('/')!['@graph'] as Array<Record<string, any>>).find(item => item['@type'] === 'LegalService')!;
   assert.deepEqual(organization.sameAs, [tiktokUrl]);
   assert.equal(tiktokUrl.includes('?'), false);
 });
@@ -705,11 +755,12 @@ test('Articles link to related site pages in their content, in the same tab', ()
   }
 });
 
-test('The ebook is linked from its blog category and the RODO article', () => {
+test('The ebook is linked from its blog category, practice area and the RODO article', () => {
   for (const ebook of ebooks) {
     const href = `href="${ebookPath(ebook)}"`;
     const category = blogCategoryPages.find(item => item.name === ebook.blogCategory)!;
     assert.ok(renderToString(createElement(App, { pathname: categoryPath(category) })).includes(href));
+    assert.ok(renderToString(createElement(App, { pathname: '/praktyka/' })).includes(href));
   }
   assert.ok(bodies[rodoWPraktyce.slug].includes('](/e-booki/przewodnik-po-rodo/)'));
 });
@@ -719,12 +770,15 @@ test('Outbound links carry no tracking parameters', () => {
   assert.equal(tiktokUrl.includes('?'), false);
 });
 
-test('Home introduces mediation, newest articles and FAQ without hiding them', () => {
+test('Home page introduces practice areas, newest articles and common questions without hiding them', () => {
   const html = renderToString(createElement(App, { pathname: '/' }));
-  assert.ok(html.includes(`href="${mediationPath}" class="home-practice-tile`));
+  for (const area of practiceAreas) {
+    assert.ok(html.includes(`href="/praktyka/#${area.slug}"`), area.slug);
+    assert.ok(html.includes(area.summary), area.slug);
+  }
   const newest = [...blogPosts].sort((a, b) => b.publishedAt.localeCompare(a.publishedAt)).slice(0, 3);
   for (const post of newest) assert.ok(html.includes(`href="/blog/${post.slug}/"`), post.slug);
-  for (const question of ['Czy mediacja jest dobrowolna?', 'Na czym polega rola mediatora?', 'Czy mogę zgłosić sprawę samodzielnie?', 'Czy mediacja może odbyć się online?', 'Ile kosztuje mediacja?']) {
+  for (const question of ['Czy Pismo w Sprawie to kancelaria adwokacka lub radcowska?', 'Jak wygląda współpraca?', 'Ile trwa przygotowanie pisma?', 'Ile to kosztuje?']) {
     assert.ok(html.includes(`<summary><h3>${question}</h3>`), question);
   }
   for (const id of ['home-practice-title', 'home-blog-title', 'home-faq-title']) {
@@ -732,6 +786,8 @@ test('Home introduces mediation, newest articles and FAQ without hiding them', (
     assert.equal(section.includes('opacity:0'), false, id);
   }
   assert.equal((html.match(/<h1(?:\s|>)/g) || []).length, 1);
+  const words = html.replace(/<script[\s\S]*?<\/script>/g, '').replace(/<[^>]+>/g, ' ').match(/\p{L}+/gu)!.length;
+  assert.ok(words > 500, `${words} słów`);
 });
 
 test('Articles show breadcrumbs, a working table of contents and highlighted related links', () => {
@@ -751,18 +807,18 @@ test('The email address can be copied on the home, contact and every footer', ()
   for (const path of ['/', '/kontakt/', '/blog/']) {
     const html = renderToString(createElement(App, { pathname: path }));
     assert.ok((html.match(/Skopiuj adres/g) || []).length >= (path === '/blog/' ? 1 : 2), path);
-    assert.ok(html.includes('Dobrowolne, poufne mediacje pozasądowe.'), path);
+    assert.ok(html.includes('Działam zdalnie na terenie całej Polski.'), path);
   }
   const home = renderToString(createElement(App, { pathname: '/' }));
-  const hero = home.slice(0, home.indexOf('id="przebieg-mediacji"'));
-  assert.ok(hero.includes('href="/kontakt/">Zapytaj o mediację'));
+  const hero = home.slice(0, home.indexOf('id="od-sprawy-do-pisma"'));
+  assert.ok(hero.includes('>Opisz swoją sprawę'));
 });
 
 test('Home animations start from finished content in the server HTML', () => {
   const html = renderToString(createElement(App, { pathname: '/' }));
   assert.equal(html.includes('<mark'), false);
   assert.ok(html.includes('class="document-paper" data-reveal="idle"'));
-  assert.ok(html.includes('Cel: rozmowa i porozumienie'));
+  assert.ok(html.includes('Dotyczy: wezwania do zapłaty'));
   assert.ok(/class="document-sign"[\s\S]*?<path pathLength="1"/.test(html));
   for (const path of ['/', '/kontakt/']) {
     const page = renderToString(createElement(App, { pathname: path }));

@@ -1,6 +1,6 @@
 # Pismo w Sprawie – strona pismowsprawie.pl (instrukcje dla AI: Codex, Claude i inne)
 
-Strona Karoliny Zdrojek: mediacje pozasądowe, blog i e-booki edukacyjne. Rozmawiamy po polsku.
+Strona Karoliny Zdrojek: pisma, mediacje pozasądowe, blog i e-booki edukacyjne. Rozmawiamy po polsku.
 
 ## Jak to działa
 - React 19 + Vite 6 + Tailwind v4. Nie ma routera: `App` dostaje `pathname`, a każda podstrona to osobny plik HTML.
@@ -30,8 +30,8 @@ Jeśli brakuje tekstu albo loadera, test i build to wyłapią.
 - Czysty CSS spoza warstw w `src/index.css` nadpisuje utility Tailwinda.
 
 ## Treści
-- Jedyną ofertą są mediacje. Nie dodawaj porad, zleceń na pisma ani innych usług prawniczych.
-- Nota o stronie: Karolina Zdrojek prowadzi działalność nierejestrowaną w zakresie mediacji.
+- Przywrócona jest wcześniejsza oferta przygotowywania pism. Mediacje mają osobną zakładkę i osobny kontakt tematyczny. Nie włączaj ukrytej zakładki „Usługi” ani nie rozszerzaj zakresu oferty bez polecenia użytkownika.
+- Nie składaj na stronie deklaracji o VAT ani o zwolnieniach podatkowych.
 - Kontakt i TikTok są w `src/data/site.ts`.
 
 ## Pliki

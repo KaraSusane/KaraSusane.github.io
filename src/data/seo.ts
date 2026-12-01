@@ -1,11 +1,13 @@
 import type { BlogPost } from '../types';
 import { blogPosts } from './blogPosts';
 import { categoryPath, findBlogCategory, findCategoryByName, type BlogCategory } from './blogCategories';
+import { services } from './services';
+import { servicesEnabled } from './features';
 import { mediationAreas } from './mediation';
 import { ebooks, ebookPath, findEbook, type Ebook } from './ebooks';
 import { siteUrl, siteName, authorName, contactEmail, defaultCover, defaultShareImage, pageShareImage, pageUrl, navItems, normalizePath, getPageMetadata, fullTitle, tiktokUrl, mediationPath } from './site';
 
-const mediationRevisionDate = '2026-11-22';
+const restoredAt = '2026-12-01';
 
 export const postModifiedAt = (post: BlogPost) => post.updatedAt || post.publishedAt;
 export const latestPostDate = (posts: BlogPost[]) => posts.map(postModifiedAt).sort().at(-1);
@@ -18,8 +20,9 @@ export const pageModifiedAt = (pathname: string) => {
   const category = findBlogCategory(path);
   if (category) return [category.updatedAt, latestPostDate(blogPosts.filter(post => post.category === category.name))].filter(Boolean).sort().at(-1);
   if (path === '/blog') return latestPostDate(blogPosts);
-  if (path === '/') return [mediationRevisionDate, ...blogPosts.map(post => post.publishedAt)].sort().at(-1);
-  if ([normalizePath(mediationPath), '/o-mnie', '/kontakt', '/polityka-prywatnosci', '/nota-prawna', '/wazne-informacje'].includes(path)) return mediationRevisionDate;
+  // The home cards show publication dates, not edits to article bodies.
+  if (path === '/') return [restoredAt, ...blogPosts.map(post => post.publishedAt)].sort().at(-1);
+  if (['/praktyka', '/o-mnie', '/kontakt', '/nota-prawna', '/wazne-informacje', '/polityka-prywatnosci', normalizePath(mediationPath)].includes(path)) return restoredAt;
   if (path === '/e-booki') return ebooks.map(ebook => ebook.updatedAt).sort().at(-1);
 };
 
@@ -28,20 +31,22 @@ const websiteSchema = {
 };
 const publisherLogo = { '@type': 'ImageObject', url: `${siteUrl}/apple-touch-icon.png`, width: 180, height: 180 };
 const authorSchema = {
-  '@type': 'Person', '@id': `${pageUrl('/o-mnie')}#person`, name: authorName, jobTitle: 'Mediator',
+  '@type': 'Person', '@id': `${pageUrl('/o-mnie')}#person`, name: authorName, jobTitle: 'Prawnik',
   url: pageUrl('/o-mnie'), image: `${siteUrl}${defaultCover}`,
-  knowsAbout: mediationAreas.map(area => area.title),
+  knowsAbout: ['Prawo medyczne', 'Dokumentacja prawna', 'Analiza umów'],
 };
-const organizationSchema = {
-  '@type': 'Organization', '@id': `${pageUrl('/')}#organization`, name: siteName, url: pageUrl('/'),
+const legalServiceSchema = {
+  '@type': 'LegalService', '@id': `${pageUrl('/')}#organization`, name: siteName, url: pageUrl('/'),
   image: `${siteUrl}${defaultShareImage.url}`, logo: publisherLogo, email: contactEmail,
-  founder: authorSchema, sameAs: [tiktokUrl],
+  ...(servicesEnabled ? { priceRange: services.find(service => service.number === '02')?.price } : {}), founder: authorSchema,
+  areaServed: { '@type': 'Country', name: 'Polska' },
+  sameAs: [tiktokUrl],
 };
 const mediationSchema = {
   '@type': 'Service', '@id': `${pageUrl(mediationPath)}#service`,
   name: 'Mediacje pozasądowe', url: pageUrl(mediationPath),
   serviceType: mediationAreas.map(area => area.title),
-  provider: { '@id': organizationSchema['@id'] },
+  provider: { '@id': legalServiceSchema['@id'] },
 };
 export type BreadcrumbItem = { name: string; path: string };
 const homeCrumb = { name: siteName, path: '/' };
@@ -97,7 +102,7 @@ export function getPageSchema(pathname: string) {
       image: [`${siteUrl}${post.coverImage || defaultCover}`], datePublished: post.publishedAt, dateModified: postModifiedAt(post),
       inLanguage: 'pl-PL', keywords: post.keywords?.join(', '), articleSection: post.category,
       mainEntityOfPage: { '@id': webpage['@id'] }, author: authorSchema,
-      publisher: { '@type': 'Organization', '@id': organizationSchema['@id'], name: siteName, url: pageUrl('/'), logo: publisherLogo },
+      publisher: { '@type': 'Organization', '@id': legalServiceSchema['@id'], name: siteName, url: pageUrl('/'), logo: publisherLogo },
     }, breadcrumbSchema([
       ...blogBreadcrumbs(postCategory),
       { name: post.title, path },
@@ -126,7 +131,8 @@ export function getPageSchema(pathname: string) {
         },
       } : path === normalizePath(mediationPath) ? { ...webpage, mainEntity: { '@id': mediationSchema['@id'] } } : webpage;
     graph.push(pageSchema);
-    if (path === '/' || path === normalizePath(mediationPath)) graph.push(organizationSchema, mediationSchema);
+    if (path === '/' || path === '/uslugi') graph.push(legalServiceSchema);
+    if (path === normalizePath(mediationPath)) graph.push(legalServiceSchema, mediationSchema);
     if (path !== '/') graph.push(breadcrumbSchema([
       { name: siteName, path: '/' },
       { name: navItems.find(item => normalizePath(item.href) === path)?.label || metadata.title, path },

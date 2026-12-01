@@ -24,13 +24,16 @@ Testy sprawdzaja m.in. linki wewnetrzne, naglowki, metadane i zachowanie strony 
 GitHub Actions wykonuje te kontrole przed publikacja strony.
 
 Dane kontaktowe, nawigacja i metadane podstron maja jedno zrodlo w `src/data/site.ts`.
-Zakres i przebieg mediacji znajduja sie w `src/data/mediation.ts`.
+Aktualna oferta znajduje sie w `src/data/services.ts`.
+Zakres i przebieg mediacji na osobnej podstronie `/mediacje/` znajduja sie w `src/data/mediation.ts`.
 
-## Oferta i stare adresy
+## Przywracanie zakladki Uslugi
 
-Jedyna oferta jest na `/mediacje/`. Stary adres `/praktyka/` przekierowuje
-do mediacji, a `/uslugi/` zwraca 404. Dawna oferta pozostaje w historii Git,
-nie w plikach publikowanych na stronie. Blog i e-book sa materialami edukacyjnymi.
+Zakladka jest obecnie ukryta. Aby ja przywrocic, ustaw `servicesEnabled = true`
+w `src/data/features.ts`, przebuduj projekt i opublikuj zmiany.
+Ten przelacznik przywraca podstrone, menu, odnosniki oraz wpis w mapie witryny.
+Komponent `ServicesPage`, cennik i opis wspolpracy pozostaja w kodzie.
+Po wylaczeniu zakladki jej adres zwraca strone 404, zamiast udostepniac ukryty cennik.
 
 ## Deployment na GitHub Pages
 
